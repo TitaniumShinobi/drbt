@@ -1,0 +1,83 @@
+{
+  "name": "drbt",
+  "displayName": "drbt — Distribution & SEO Wizard",
+  "description": "Free beta. LIFE Technology's distribution and SEO wizard: verify release artifacts, plan releases, prepare SEO-ready product index pages, and use the local canonical DRBT runtime for admitted Visual Studio Marketplace releases.",
+  "version": "0.1.1",
+  "publisher": "life-tech",
+  "license": "Apache-2.0",
+  "preview": true,
+  "pricing": "Free",
+  "engines": {
+    "vscode": "^1.100.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "distribution",
+    "seo",
+    "release",
+    "publish",
+    "marketplace",
+    "vsix",
+    "release automation",
+    "deployment",
+    "receipts"
+  ],
+  "galleryBanner": {
+    "color": "#101418",
+    "theme": "dark"
+  },
+  "main": "./src/extension.cjs",
+  "extensionKind": [
+    "workspace"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "drbt runs local release tooling and requires a trusted workspace."
+    },
+    "virtualWorkspaces": false
+  },
+  "activationEvents": [
+    "onCommand:drbt.publishDryRun",
+    "onCommand:drbt.publish",
+    "onCommand:drbt.releasePlan",
+    "onCommand:drbt.prepareIndex",
+    "onCommand:drbt.verifyPrivate"
+  ],
+  "contributes": {
+    "commands": [
+      { "command": "drbt.publishDryRun", "title": "drbt: Check Marketplace Publish (dry preflight)" },
+      { "command": "drbt.publish", "title": "drbt: Publish Extension to Marketplace" },
+      { "command": "drbt.releasePlan", "title": "drbt: Plan Release" },
+      { "command": "drbt.prepareIndex", "title": "drbt: Prepare Product Index Page" },
+      { "command": "drbt.verifyPrivate", "title": "drbt: Verify Private Package" }
+    ],
+    "configuration": {
+      "title": "drbt",
+      "properties": {
+        "drbt.runtimeRoot": {
+          "type": "string",
+          "scope": "application",
+          "description": "Absolute path to the locally provisioned canonical DRBT runtime."
+        },
+        "drbt.pythonPath": {
+          "type": "string",
+          "default": "python3",
+          "scope": "application",
+          "description": "Python 3.9+ interpreter used to run the local DRBT CLI."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "node tools/build.cjs",
+    "test": "node --test test/unit.test.cjs",
+    "package": "npm run build && vsce package --no-dependencies --allow-missing-repository --out drbt-0.1.1.vsix"
+  },
+  "devDependencies": {
+    "@vscode/vsce": "3.6.2",
+    "ovsx": "1.4.0"
+  }
+}

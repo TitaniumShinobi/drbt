@@ -1,0 +1,37 @@
+{
+  "id": "drbt.distribution.map",
+  "version": 1,
+  "capabilities": [{
+    "lineage": ["mdbo.l1.condition-integrity", "drbt.integrity.vsix-distribution-inventory"],
+    "request": "vsix-inventory",
+    "operator": "OBSERVE",
+    "validator": "vsix-inventory/v1",
+    "allocation": "DEFINED",
+    "description": "Produce a portable JSON inventory for one reviewed VSIX without extracting or executing archive content.",
+    "contract": {
+      "input": "One VSIX on standard input as raw ZIP bytes, at most 64 MiB.",
+      "output": "One JSON object with keys schema, identity, sha256, bytes, manifest_targets, duplicate_paths, unsafe_paths.",
+      "schema": "drbt.vsix-inventory/v1",
+      "identity": "Object with publisher, name and version mapped from Identity Publisher, Id and Version in extension.vsixmanifest.",
+      "manifest_targets": "Sorted unique nonempty InstallationTarget Id strings from extension.vsixmanifest.",
+      "duplicate_paths": "Sorted unique exact ZIP member names that occur more than once.",
+      "unsafe_paths": "Sorted unique member names denoting absolute paths, drive paths, paths with backslashes, dot or parent segments, or Unix symbolic links."
+    }
+  }, {
+    "lineage": [
+      "mdbo.l1.condition-integrity",
+      "drbt.distribution.vs-marketplace-publish"
+    ],
+    "request": "vs-marketplace-publish",
+    "operator": "ACT",
+    "validator": "vs-marketplace-publish/v1",
+    "allocation": "DEFINED",
+    "description": "Publish one approved immutable VS Code extension release to Microsoft Visual Studio Marketplace and verify the exact public result.",
+    "contract": {
+      "input": "One reviewed VSIX and its SHA-256, an immutable approved release request, and current Microsoft publisher write authority.",
+      "output": "A durable receipt binding the approved request, actual drbt submission, Marketplace listing, exact served version and artifact digest.",
+      "reuse": "A separate invocation reuses the registered realization. Repeated requests reconcile without duplicating a submission.",
+      "uncertainty": "An uncertain submission is reconciled before any further submission is considered."
+    }
+  }]
+}

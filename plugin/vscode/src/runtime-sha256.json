@@ -1,0 +1,14 @@
+{
+  "tools/scripts/drbt": "b1ab99d1b18c453251b9f6352400f1c85fe5dc5502dd013ce3adc697c31f1277",
+  "core/src/fixture_release.py": "eb213d3d9dc54c77e9f1b06301931e6bdf074dd40c47a064fd6408d0c0998736",
+  "core/src/index_preview.py": "4868d73ebd65159638a14d2e66453524ab71b3974ab15eafde506a071885bc02",
+  "core/src/private_preview.py": "f15d5e767d60597c9fc1094b864021c441fb55f0d5612ca2e07320830dbbac94",
+  "core/src/verify_fixture_signature.mjs": "31e560c2b24389b000aa6244e68ed1f82c3978dfb401be7ec16bcb242e7af127",
+  "core/src/marketplace_release.py": "d3093627b7bb2825a103e55087169d9560d5e0d5ddde382ef692eee24a173fa2",
+  "core/public/index-preview/platform.js": "4d52d9a0f685f04795545d78331274e95c2374d2b9b10a8583884b07670fb367",
+  "core/public/index-preview/styles.css": "4e13ee49f41766c3a5040d2b5ca3ea802ada833029db19ea1f3ae414daaa4e87",
+  "config/capability-map.json": "7e610a12e747069f9323a335fe4017e81d3dcdd6b821561ee2c1e93ee3b02ef2",
+  "config/index-preview.json": "bbb2b07130316255332767bc117382281f3d86e3afcc5627f848c2ec698ec3af",
+  "config/step1-policy.json": "211d089edaf79c76b08aea93a5bc717b352da167f361d4731fd59c0280bd6954",
+  "config/test-registry.json": "b73e0461a721a1951ebe01114ecef7c98978a653697341f124fd6f53dceedfa3"
+}

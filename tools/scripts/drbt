@@ -1,0 +1,498 @@
+#!/usr/bin/env python3
+# Pins for the approved isolated candidate.
+PINS = {'capability-map.json': '7e610a12e747069f9323a335fe4017e81d3dcdd6b821561ee2c1e93ee3b02ef2', 'test-registry.json': 'b73e0461a721a1951ebe01114ecef7c98978a653697341f124fd6f53dceedfa3', 'step1-policy.json': '211d089edaf79c76b08aea93a5bc717b352da167f361d4731fd59c0280bd6954'}
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import stat
+import sys
+import tarfile
+import tempfile
+import zipfile
+
+ROOT = Path(__file__).resolve().parents[2]
+MDBO = "90d7a886fba06843dacef512880ab7210a0f6e51b01f09dc546095fe0f1ee057"
+
+
+def encode(value):
+    return (json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(",", ":")) + "\n").encode()
+
+
+def sha(value):
+    return hashlib.sha256(value).hexdigest()
+
+
+def load(name):
+    data = (ROOT / "config" / name).read_bytes()
+    if sha(data) != PINS[name]:
+        raise ValueError("CONTEXT_PIN_MISMATCH")
+    return json.loads(data)
+
+
+def bounded_file(path, limit):
+    fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW)
+    with os.fdopen(fd, "rb") as src:
+        info = os.fstat(src.fileno())
+        if not stat.S_ISREG(info.st_mode) or info.st_size > limit:
+            raise ValueError("FILE_NOT_ADMISSIBLE")
+        data = src.read(limit + 1)
+    if len(data) > limit:
+        raise ValueError("FILE_NOT_ADMISSIBLE")
+    return data
+
+
+def execute(req):
+    receipt = {
+        "schema": "drbt.step1.receipt/v1", "engine": "drbt-bounded-preview/v1",
+        "mdbo_sha256": MDBO, "operator": "VERIFY", "request": req,
+        "request_sha256": sha(encode(req)), "context_sha256": PINS,
+        "authority": None, "lineage": [], "selected_realization": None,
+        "execution": "NOT_EXECUTED", "verification": "NOT_VERIFIED",
+        "effects": {"provider_calls": 0, "uploads": 0, "publications": 0, "package_execution": False},
+    }
+    try:
+        policy = load("step1-policy.json")
+        if policy.get("admitted") is False:
+            raise ValueError("PRIVATE_PREVIEW_APPROVAL_REQUIRED")
+        receipt["authority"] = policy["approval_ref"]
+        if req["visibility"] != policy["visibility"]:
+            raise ValueError("VISIBILITY_NOT_AUTHORIZED")
+        if req["target"] != policy["target"]:
+            raise ValueError("TARGET_NOT_SUPPORTED")
+        if any(req[k] != policy[k] for k in ("name", "version")):
+            raise ValueError("REQUEST_IDENTITY_MISMATCH")
+        data = bounded_file(req["artifact"], 2**21)
+        actual = sha(data)
+        receipt["artifact_sha256"] = actual
+        if actual != policy["bundle_sha256"]:
+            raise ValueError("ARTIFACT_DIGEST_MISMATCH")
+        capmap = load("capability-map.json")
+        registry = load("test-registry.json")
+        lineage = capmap["lineage"]
+        receipt["lineage"] = lineage
+        if (len(lineage) != 2 or not lineage[0]["applicable"] or lineage[0]["sufficient"]
+                or lineage[1]["parent"] != lineage[0]["id"] or not lineage[1]["applicable"]
+                or not lineage[1]["sufficient"] or lineage[1]["state"] != "DEFINED"
+                or lineage[1]["operator"] != "VERIFY"):
+            raise ValueError("NO_SUFFICIENT_CAPABILITY")
+        cap = lineage[1]["id"]
+        eligible = [r for r in registry["entries"] if r["capability"] == cap
+                    and r["operator"] == "VERIFY" and r["state"] == "REGISTERED"
+                    and r["scope"] == capmap["scope"]]
+        if len(eligible) != 1:
+            raise ValueError("REALIZATION_AMBIGUITY" if eligible else "CAPABILITY_UNREALIZED_FOR_CONTEXT")
+        selected = eligible[0]
+        receipt["selected_realization"] = selected
+        artifact = bounded_file(ROOT / selected["artifact"], 2**16)
+        if sha(artifact) != selected["sha256"]:
+            raise ValueError("REALIZATION_INTEGRITY_MISMATCH")
+        namespace = {}
+        compiled = compile(artifact, "<pinned-local-preview-realization>", "exec")
+        receipt["execution"] = "STARTED"
+        exec(compiled, namespace)
+        receipt["output"] = namespace["verify"](data, policy)
+        receipt.update(execution="EXECUTED", verification="VERIFIED", status="PASS", reason="PRIVATE_PREVIEW_VERIFIED")
+    except (ValueError, OSError, KeyError, SyntaxError, tarfile.TarError) as err:
+        code = str(err)
+        reason = code if code.isascii() and code.isupper() and code.replace("_", "").isalnum() else "EVIDENCE_UNAVAILABLE_OR_INVALID"
+        rejected = receipt["execution"] == "NOT_EXECUTED"
+        receipt.update(status="REFUSED" if rejected else "FAIL", reason=reason,
+                       execution="NOT_EXECUTED" if rejected else "FAILED")
+    return receipt
+
+
+def persist(receipt, directory=None):
+    receipt["receipt_sha256"] = sha(encode(receipt))
+    data = encode(receipt)
+    if directory is None:
+        directory = ROOT / "evidence" / "receipts"
+        directory.mkdir(mode=0o700, exist_ok=True)
+    path = directory / (receipt["receipt_sha256"] + ".json")
+    fd, tmp = tempfile.mkstemp(prefix=".receipt-", dir=directory)
+    try:
+        with os.fdopen(fd, "wb") as out:
+            out.write(data)
+            out.flush()
+            os.fsync(out.fileno())
+        try:
+            os.link(tmp, path)
+        except FileExistsError:
+            if bounded_file(path, len(data)) != data:
+                raise OSError("existing receipt differs")
+        dfd = os.open(directory, os.O_RDONLY)
+        try:
+            os.fsync(dfd)
+        finally:
+            os.close(dfd)
+    finally:
+        os.unlink(tmp)
+    return path
+
+
+def persist_preview_classification(record):
+    import subprocess
+
+    evidence = {
+        "operator": record["operator"],
+        "existing_l1": record["lineage"][0]["id"],
+        "artifact_sha256": record["artifact_sha256"],
+    }
+    output = subprocess.run(
+        ["node", str(ROOT / "core/src/private_preview_classify.mjs")],
+        input=encode(evidence), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+        check=True, timeout=10,
+    )
+    classification = json.loads(output.stdout)
+    directory = ROOT / "evidence" / "preview-classification"
+    directory.mkdir(mode=0o700, exist_ok=True)
+    persist({
+        "schema": "drbt.private-preview-l1/v1",
+        "preview_receipt_sha256": record["receipt_sha256"],
+        "artifact_sha256": record["artifact_sha256"],
+        "operator": record["operator"],
+        **classification,
+    }, directory)
+
+
+def main():
+    if sys.argv[1:2] == ["task"]:
+        import runpy
+
+        return runpy.run_path(str(ROOT / "core/src/selfgrow.py"))["main"](sys.argv[2:], ROOT)
+    if sys.argv[1:3] == ["release", "publish"]:
+        return marketplace_publish(sys.argv[3:])
+    if sys.argv[1:2] == ["release"] and sys.argv[2:3] and sys.argv[2] in ("fixture-submit", "fixture-reconcile", "fixture-verify"):
+        return fixture_dispatch(sys.argv[2:])
+    if sys.argv[1:2] == ["release"]:
+        return release_plan(sys.argv[2:])
+    if sys.argv[1:2] == ["prepare-index"]:
+        return prepare_index(sys.argv[2:])
+    parser = argparse.ArgumentParser(prog="drbt")
+    parser.add_argument("command", choices=["verify-private"])
+    for option in ("artifact", "name", "version", "target", "visibility"):
+        parser.add_argument("--" + option, required=True)
+    req = vars(parser.parse_args())
+    req["artifact"] = os.path.abspath(req["artifact"])
+    record = execute(req)
+    if record.get("reason") == "PRIVATE_PREVIEW_APPROVAL_REQUIRED":
+        print(encode(record).decode(), end="")
+        return 2
+    try:
+        path = persist(record)
+    except OSError:
+        print(json.dumps({"status": "FAIL", "reason": "DURABLE_RECEIPT_WRITE_FAILED"}))
+        return 1
+    if record["status"] == "PASS":
+        import subprocess
+
+        try:
+            persist_preview_classification(record)
+        except (OSError, ValueError, subprocess.SubprocessError):
+            print(json.dumps({"status": "FAIL", "reason": "PREVIEW_CLASSIFICATION_FAILED"}))
+            return 1
+    print(json.dumps({**record, "receipt": str(path)}, sort_keys=True))
+    return 0 if record["status"] == "PASS" else 2
+
+
+def prepare_index(argv):
+    import runpy
+
+    parser = argparse.ArgumentParser(prog="drbt prepare-index")
+    parser.add_argument("--manifest", required=True)
+    parser.add_argument("--output-dir", required=True)
+    args = parser.parse_args(argv)
+    preview = runpy.run_path(str(ROOT / "core/src/index_preview.py"))
+    try:
+        policy = load("step1-policy.json")
+        if policy.get("admitted") is False:
+            raise preview["Refusal"]("INDEX_PREVIEW_APPROVAL_REQUIRED")
+        receipt = preview["prepare"](ROOT, args.manifest, args.output_dir, policy, bounded_file, encode, sha)
+    except preview["Refusal"] as error:
+        reason = str(error)
+    except (OSError, ValueError):
+        reason = "INPUT_OR_OUTPUT_NOT_ADMISSIBLE"
+    else:
+        print(encode(receipt).decode(), end="")
+        return 0
+    print(encode({"status": "REFUSED", "reason": reason, "effects": preview["EFFECTS"]}).decode(), end="")
+    return 2
+
+
+def unique_json_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("DUPLICATE_REQUEST_KEY")
+        result[key] = value
+    return result
+
+
+def build_release_plan(request):
+    if (not isinstance(request, dict)
+            or set(request) != {"schema", "operation_id", "scope", "artifact", "authority"}
+            or request["schema"] != "drbt.release-request-proposal/v1"):
+        raise ValueError("INVALID_RELEASE_REQUEST")
+    if request["authority"] is not None:
+        raise ValueError("RELEASE_AUTHORITY_NOT_ACCEPTED")
+
+    scope = request["scope"]
+    identifiers = {"product", "version", "platform", "publisher", "provider",
+                   "destination", "connection", "channel", "visibility"}
+    if not isinstance(scope, dict) or set(scope) != identifiers | {"artifact_sha256", "artifact_bytes"}:
+        raise ValueError("INVALID_RELEASE_SCOPE")
+    for value in [request["operation_id"], *(scope[key] for key in identifiers)]:
+        if not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._+-]{0,127}", value):
+            raise ValueError("INVALID_RELEASE_IDENTIFIER")
+    if scope["visibility"] not in {"private", "public"}:
+        raise ValueError("INVALID_RELEASE_VISIBILITY")
+
+    artifact_path = request["artifact"]
+    expected_digest = scope["artifact_sha256"]
+    expected_bytes = scope["artifact_bytes"]
+    if (not isinstance(artifact_path, str) or not os.path.isabs(artifact_path)
+            or not isinstance(expected_digest, str) or not re.fullmatch(r"[a-f0-9]{64}", expected_digest)
+            or type(expected_bytes) is not int or not 1 <= expected_bytes <= 64 * 1024 * 1024):
+        raise ValueError("INVALID_RELEASE_ARTIFACT")
+    artifact = bounded_file(artifact_path, expected_bytes)
+    if len(artifact) != expected_bytes or sha(artifact) != expected_digest:
+        raise ValueError("RELEASE_ARTIFACT_MISMATCH")
+    plan = {
+        "schema": "drbt.release-plan/v1",
+        "operation_id": request["operation_id"],
+        "scope": scope,
+        "request_sha256": sha(encode(request)),
+        "authorized": False,
+        "effects": {"submissions": 0},
+    }
+    plan["plan_sha256"] = sha(encode(plan))
+    return plan
+
+
+def write_release_plan(request_path, output_path, state_dir, data):
+    request_path = Path(request_path).absolute()
+    output_path = Path(output_path).absolute()
+    directory = request_path.parent.resolve(strict=True)
+    if output_path.parent.resolve(strict=True) != directory or output_path.name == request_path.name:
+        raise ValueError("RELEASE_OUTPUT_OUTSIDE_REQUEST_DIRECTORY")
+    output_path = directory / output_path.name
+    state_path = Path(state_dir).resolve()
+    # Compare conservatively across case-insensitive filesystems, including
+    # paths that do not exist yet. Refuse non-ASCII paths rather than guess
+    # at filesystem-specific Unicode equivalence.
+    if not all(re.fullmatch(r"[ -~]+", str(path)) for path in (output_path, state_path)):
+        raise ValueError("RELEASE_PATH_ALIAS_UNCLASSIFIED")
+    output_parts = tuple(part.lower() for part in output_path.parts)
+    state_parts = tuple(part.lower() for part in state_path.parts)
+    common_length = min(len(output_parts), len(state_parts))
+    if output_parts[:common_length] == state_parts[:common_length]:
+        raise ValueError("RELEASE_OUTPUT_OVERLAPS_STATE")
+    fd, tmp = tempfile.mkstemp(prefix=".plan-", dir=directory)
+    try:
+        with os.fdopen(fd, "wb") as output:
+            output.write(data)
+            output.flush()
+            os.fsync(output.fileno())
+        try:
+            os.link(tmp, output_path)
+        except FileExistsError:
+            if bounded_file(output_path, len(data)) != data:
+                raise ValueError("RELEASE_OUTPUT_CONFLICT")
+        directory_fd = os.open(directory, os.O_RDONLY)
+        try:
+            os.fsync(directory_fd)
+        finally:
+            os.close(directory_fd)
+    finally:
+        os.unlink(tmp)
+
+
+
+MARKETPLACE_CODE_PIN = "d3093627b7bb2825a103e55087169d9560d5e0d5ddde382ef692eee24a173fa2"
+# Public trust anchor from the owner's mdbo-owner.pub.
+MARKETPLACE_OWNER_KEY = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDdmEuUlELEmtRiLsLVBRSrQlUvOpxxsLWstNNaZhouw"
+
+
+def verify_marketplace_admission():
+    from subprocess import DEVNULL, TimeoutExpired, run
+
+    policy_path = ROOT / "config/marketplace-admission.json"
+    admission = bounded_file(policy_path, 65536)
+    try:
+        signature = bounded_file(policy_path.with_suffix(".json.sig"), 8192)
+    except FileNotFoundError as error:
+        raise ValueError("MARKETPLACE_ADMISSION_SIGNATURE_MISSING") from error
+    with tempfile.TemporaryDirectory(prefix="drbt-admission-") as directory:
+        signers = Path(directory, "allowed-signers")
+        signers.write_text("mdbo-owner " + MARKETPLACE_OWNER_KEY + "\n", encoding="ascii")
+        detached = Path(directory, "policy.sig")
+        detached.write_bytes(signature)
+        try:
+            verdict = run(
+                ["/usr/bin/ssh-keygen", "-Y", "verify", "-f", str(signers),
+                 "-I", "mdbo-owner", "-n", "drbt-marketplace-admission", "-s", str(detached)],
+                input=admission, stdout=DEVNULL, stderr=DEVNULL, timeout=10,
+            )
+        except TimeoutExpired as error:
+            raise ValueError("MARKETPLACE_ADMISSION_SIGNATURE") from error
+    if verdict.returncode != 0:
+        raise ValueError("MARKETPLACE_ADMISSION_SIGNATURE")
+    policy = json.loads(admission, object_pairs_hook=unique_json_object)
+    if policy["schema"] != "drbt.marketplace-admission/v1":
+        raise ValueError("MARKETPLACE_ADMISSION_SCHEMA")
+    return policy
+
+
+def marketplace_publish(argv):
+    parser = argparse.ArgumentParser(prog="drbt release publish")
+    parser.add_argument("--channel", choices=["vs-marketplace"], required=True)
+    parser.add_argument("--visibility", choices=["public"], required=True)
+    for option in ("release-request", "artifact", "receipt-dir"):
+        parser.add_argument("--" + option, required=True)
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--dry-preflight", action="store_true")
+    modes.add_argument("--connected-readiness", action="store_true",
+                       help="verify live publisher authority and destination without claiming or uploading")
+    modes.add_argument("--reconcile-only", action="store_true")
+    args = parser.parse_args(argv)
+
+    record = {
+        "schema": "drbt.marketplace-release-receipt/v1",
+        "status": "REFUSED",
+        "submissions": 0,
+        "request_admitted": False,
+        "publisher_write_verified": False,
+    }
+    try:
+        directory = Path(args.receipt_dir)
+        canonical = directory.resolve(strict=True)
+        if directory != canonical or ROOT in (canonical, *canonical.parents):
+            raise ValueError("RECEIPT_DIRECTORY")
+        metadata = canonical.stat()
+        if not canonical.is_dir() or metadata.st_uid != os.getuid() or stat.S_IMODE(metadata.st_mode) != 0o700:
+            raise ValueError("RECEIPT_DIRECTORY")
+        code = bounded_file(ROOT / "core/src/marketplace_release.py", 65536)
+        if sha(code) != MARKETPLACE_CODE_PIN:
+            raise ValueError("MARKETPLACE_REALIZATION_PIN_MISMATCH")
+        namespace = {"__name__": "drbt_marketplace_module"}
+        exec(compile(code, "<pinned-marketplace-realization>", "exec"), namespace)
+        policy = verify_marketplace_admission()
+    except (OSError, ValueError, KeyError) as error:
+        if args.dry_preflight and str(error) == "MARKETPLACE_ADMISSION_SIGNATURE_MISSING":
+            record.update(reason="MARKETPLACE_ADMISSION_SIGNATURE_MISSING",
+                          signing_owner="mdbo-owner",
+                          signing_action="The Marketplace admission owner must sign the policy in Terminal.")
+        else:
+            record["reason"] = "MARKETPLACE_ROUTE_OR_RECEIPT_DIRECTORY_NOT_ADMISSIBLE"
+    else:
+        from http.client import HTTPException
+        from subprocess import TimeoutExpired
+        from xml.etree.ElementTree import ParseError
+
+        try:
+            namespace["run"](args, policy, record, bounded_file, unique_json_object)
+        except namespace["Refusal"] as error:
+            record["reason"] = str(error)
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, IndexError, RecursionError,
+                RuntimeError, HTTPException, TimeoutExpired, ParseError, zipfile.BadZipFile):
+            record["reason"] = ("PUBLIC_READBACK_UNAVAILABLE" if record["status"] == "RECONCILE_ONLY"
+                                else "MARKETPLACE_INPUT_OR_CONNECTION_NOT_ADMISSIBLE")
+        try:
+            record["command_receipt"] = str(persist(record, canonical))
+        except (OSError, ValueError):
+            record.update(status="RECONCILE_ONLY" if record["submissions"] else "REFUSED",
+                          reason="DURABLE_RECEIPT_WRITE_FAILED")
+    print(encode(record).decode(), end="")
+    return 0 if record["status"] in (
+        "PREFLIGHT_PASSED", "CONNECTED_READINESS_PASSED", "PUBLIC_PACKAGE_VERIFIED"
+    ) else 2
+
+
+def release_plan(argv):
+    parser = argparse.ArgumentParser(prog="drbt release")
+    parser.add_argument("operation", choices=["plan"])
+    for option in ("request", "state-dir", "output"):
+        parser.add_argument("--" + option, required=True)
+    args = parser.parse_args(argv)
+    # Planning never opens, initializes, or changes the supplied release state directory.
+    try:
+        request = json.loads(bounded_file(args.request, 64 * 1024).decode("utf-8"),
+                             object_pairs_hook=unique_json_object)
+        plan = build_release_plan(request)
+        write_release_plan(args.request, args.output, args.state_dir, encode(plan))
+    except (OSError, ValueError, RecursionError, RuntimeError) as error:
+        reason = str(error)
+        if not re.fullmatch(r"[A-Z][A-Z_]+", reason):
+            reason = "RELEASE_INPUT_OR_OUTPUT_NOT_ADMISSIBLE"
+        print(encode({"status": "REFUSED", "reason": reason, "authorized": False,
+                      "effects": {"submissions": 0}}).decode(), end="")
+        return 2
+    print(encode(plan).decode(), end="")
+    return 0
+
+
+
+# Exact test context must be independently admitted. This is not release authority.
+FIXTURE_CODE_PINS = {"core/src/fixture_release.py": "eb213d3d9dc54c77e9f1b06301931e6bdf074dd40c47a064fd6408d0c0998736", "core/src/verify_fixture_signature.mjs": "31e560c2b24389b000aa6244e68ed1f82c3978dfb401be7ec16bcb242e7af127"}
+FIXTURE_CONTEXT_SHA256 = ""  # The public runtime has no protected fixture registration.
+
+
+def fixture_dispatch(argv):
+    try:
+        required_code = {"core/src/fixture_release.py", "core/src/verify_fixture_signature.mjs"}
+        required_config = {"config/fixture-trust.json", "config/fixture-instance.json",
+                           "config/fixture-authority-floor.json", "config/fixture-map.json",
+                           "config/fixture-registry.json"}
+        if set(FIXTURE_CODE_PINS) != required_code or not re.fullmatch(r"[a-f0-9]{64}", FIXTURE_CONTEXT_SHA256):
+            raise ValueError("FIXTURE_REGISTRATION_PENDING")
+        if argv.count("--fixture-root") != 1:
+            raise ValueError("EXACT_FIXTURE_ROOT_REQUIRED")
+        index = argv.index("--fixture-root")
+        if index + 1 >= len(argv):
+            raise ValueError("EXACT_FIXTURE_ROOT_REQUIRED")
+        supplied = Path(argv[index + 1])
+        fixture_root = supplied.resolve(strict=True)
+        if not supplied.is_absolute() or supplied != fixture_root or not fixture_root.is_dir():
+            raise ValueError("FIXTURE_ROOT_ALIAS_OR_MISSING")
+        # Conservatively reject case-folded nesting in either direction on macOS.
+        code_parts = tuple(x.lower() for x in ROOT.resolve().parts)
+        fixture_parts = tuple(x.lower() for x in fixture_root.parts)
+        common = min(len(code_parts), len(fixture_parts))
+        if code_parts[:common] == fixture_parts[:common]:
+            raise ValueError("FIXTURE_ROOT_OVERLAPS_CODE")
+        raw_context = bounded_file(fixture_root / "context.json", 65536)
+        if sha(raw_context) != FIXTURE_CONTEXT_SHA256:
+            raise ValueError("FIXTURE_CONTEXT_NOT_ADMITTED")
+        context = json.loads(raw_context, object_pairs_hook=unique_json_object)
+        if (set(context) != {"schema", "profile", "code_root", "fixture_root", "code_pins", "config_pins", "registration_ref"}
+                or context["schema"] != "drbt.external-fixture-context/v1" or context["profile"] != "TEST_ONLY"
+                or context["code_root"] != str(ROOT.resolve()) or context["fixture_root"] != str(fixture_root)
+                or context["code_pins"] != FIXTURE_CODE_PINS
+                or set(context["config_pins"]) != required_config or not context["registration_ref"]):
+            raise ValueError("FIXTURE_CONTEXT_INVALID")
+        captured = {}
+        for name, expected in FIXTURE_CODE_PINS.items():
+            captured[name] = bounded_file(ROOT / name, 65536)
+            if sha(captured[name]) != expected:
+                raise ValueError("FIXTURE_CODE_PIN_MISMATCH")
+        for name, expected in context["config_pins"].items():
+            captured[name] = bounded_file(fixture_root / name, 65536)
+            if sha(captured[name]) != expected:
+                raise ValueError("FIXTURE_CONFIG_PIN_MISMATCH")
+        registry = json.loads(captured["config/fixture-registry.json"], object_pairs_hook=unique_json_object)
+        if context["registration_ref"] != registry.get("registration_ref"):
+            raise ValueError("FIXTURE_REGISTRATION_REFERENCE_MISMATCH")
+        if sha(bounded_file(Path("/usr/local/libexec/drbt-fixture-node"), 128 * 1024 * 1024)) != "38de4fc456c0c439bac48c727d378f749abb4e31f4116703bb1ee9a746fccbb6":
+            raise ValueError("FIXTURE_RUNTIME_PIN_MISMATCH")
+        namespace = {"__name__": "drbt_fixture_module"}
+        exec(compile(captured["core/src/fixture_release.py"], "<pinned-fixture-realization>", "exec"), namespace)
+        return namespace["run"](argv, ROOT, build_release_plan, captured, fixture_root)
+    except (ValueError, OSError, IndexError, KeyError, TypeError, RuntimeError):
+        print(encode({"status":"REFUSED","reason":"FIXTURE_NOT_ELIGIBLE","profile":"TEST_ONLY","publication":False}).decode(), end="")
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

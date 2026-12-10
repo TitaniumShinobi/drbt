@@ -1,0 +1,8 @@
+node_modules/**
+test/**
+tools/**
+*.vsix
+.gitignore
+**/__pycache__/**
+runtime/**
+package-lock.json
