@@ -8,6 +8,28 @@
 
 **DISTRIBUTION. DISCOVERABILITY.**
 
+
+## Shared architectural defaults — December 11, 2026
+
+**Register once. Resolve once. Use everywhere.**
+
+The Registered Knowledge Graph is the Canonical Reference Library framework across LIFE Technology products. Resolve existing registered references, capabilities and Realizations before new discovery or generation. Preserve provenance, identity, applicability and verification; registration does not confer execution authority. Revalidate changed or invalidated references. Adopt progressively at each product's roadmap milestone; reuse existing mechanisms rather than create parallel systems.
+
+### VALORIE (VAL-001) — Internal deterministic evidence steward
+
+Evidence is the authority. Valorie is the steward. VALORIE operates without an LLM within MDBO Condition & Integrity, composing with Lifecycle & Transitions. Recover and adapt GRID's existing implementation and integration contract (`scripts/health/`, `docs/VALORIE_INTEGRATION.md`).
+
+- Bind evidence to the exact task, target, attempt, context and authorization.
+- Validate producer records and sealed cases before admitting findings.
+- Resolve obligations as ESTABLISHED, REFUTED, INDETERMINATE, EXHAUSTED or BLOCKED; preserve contradictions and unresolved obligations.
+- Persist determinations and accountable handoffs; delivery remains pending until explicit receiver acknowledgment.
+- Recover retained results after interruption without automatically repeating operations. A collector's success does not establish a repair or publication; unrelated failures do not erase established findings.
+- VALORIE neither grants execution authority nor replaces MIBO independent audit. Persistence does not itself wake another worker or prove VVAULT delivery.
+
+### Step 4 integration gate
+
+Before completing Step 4, integrate VALORIE using GRID's existing deterministic implementation and independently verify evidence admission, obligation evaluation, durable handoff, replay and restart recovery. Preserve established publication results and signed receipts. Assess the minimum Canonical Reference Library foundation, reuse opportunities, effort and benefit; full library implementation is not an additional Step 4 gate without owner approval. Then pursue chronos publication, START repair of auth, and auth repair of VVAULT. Preserve standalone and optional VVAULT-connected Chatty continuity as separate options.
+
 0   **Create Genesis seed for** `drbt/` **distribution and SEO wizard** using the `start/` AI startup and runtime health wizard. [MDBO implement only + MIBO audit only]
     - Diagnose and repair terminal startup (if applicable)
 	- Optimize [data, startup] loading times
