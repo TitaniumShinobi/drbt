@@ -26,6 +26,28 @@ The layouts and workflows below define intended product behavior. Support is est
 
 ---
 
+
+## Shared architectural defaults — December 11, 2026
+
+**Register once. Resolve once. Use everywhere.**
+
+The Registered Knowledge Graph is the Canonical Reference Library framework across LIFE Technology products. Resolve existing registered references, capabilities and Realizations before new discovery or generation. Preserve provenance, identity, applicability and verification; registration does not confer execution authority. Revalidate changed or invalidated references. Adopt progressively at each product's roadmap milestone; reuse existing mechanisms rather than create parallel systems.
+
+### VALORIE (VAL-001) — Internal deterministic evidence steward
+
+Evidence is the authority. Valorie is the steward. VALORIE operates without an LLM within MDBO Condition & Integrity, composing with Lifecycle & Transitions. Recover and adapt GRID's existing implementation and integration contract (`scripts/health/`, `docs/VALORIE_INTEGRATION.md`).
+
+- Bind evidence to the exact task, target, attempt, context and authorization.
+- Validate producer records and sealed cases before admitting findings.
+- Resolve obligations as ESTABLISHED, REFUTED, INDETERMINATE, EXHAUSTED or BLOCKED; preserve contradictions and unresolved obligations.
+- Persist determinations and accountable handoffs; delivery remains pending until explicit receiver acknowledgment.
+- Recover retained results after interruption without automatically repeating operations. A collector's success does not establish a repair or publication; unrelated failures do not erase established findings.
+- VALORIE neither grants execution authority nor replaces MIBO independent audit. Persistence does not itself wake another worker or prove VVAULT delivery.
+
+### drbt application
+
+Evaluate each distribution, discoverability and orchestration obligation independently against admitted evidence. Preserve verified destination results while retaining outstanding obligations. Do not equate provider access, upload acknowledgment or refusal with verified publication. VALORIE integration is pending independent qualification; retain bare drbt operation without mandatory auth or VVAULT runtime dependency.
+
 # Commands
 
 ## Native Invocation
