@@ -1,4 +1,24 @@
-# drbt · private evaluation · Roadmap Step 1
+![drbt, a LIFE Technology AI Wizard](assets/drbt-banner.png)
+
+# drbt
+
+**Get your work out the door and make it easier to find.**
+
+drbt is LIFE Technology’s free distribution and SEO Wizard. It helps publishers prepare software for distribution, verify the exact package, and keep a record of what reached each destination.
+
+## Get drbt
+
+- [Install from the Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=life-tech.drbt)
+- [Download the VSIX from the GitHub prerelease](https://github.com/TitaniumShinobi/drbt/releases/tag/v0.1.1)
+
+The VS Code extension is an adapter for a separately provisioned native runtime. The links above do not imply Open VSX availability or a v1 release.
+
+## Technical reference
+
+See the [product contract](DRBT.md), [roadmap](ROADMAP.md), and [license](LICENSE). The public source excludes private publisher policy, credentials, and historical signed state.
+
+<details>
+<summary>Native runtime and local verification reference</summary>
 
 This public source copy includes the VS Code adapter and distributable native runtime. It excludes host-specific maintainer fixtures, policy, broker custody and historical signed state.
 
@@ -15,3 +35,7 @@ The broker reads one `drbt.selfgrow.cli-broker-request/v1` JSON object from stdi
 The owner can sign an eligible saved offer with `ssh-keygen -Y sign -n drbt-selfgrow-v1 -f OWNER_PRIVATE_KEY OFFER_PATH`. Resume the same task and reviewed artifact with `--offer-sha256 OFFER_HASH --approval OFFER_SIGNATURE`. After checking the signature, drbt stages the candidate and runs product-owned probes. It then compares the original task's output against an independently derived inventory of the pinned archive. If that step fails, the candidate stays validated and registration remains incomplete. Every subsequent dispatch of a registered candidate also compares the full report to the independent archive inventory. `tools/scripts/drbt task vsix-inventory --revoke` offers signed revocation through the same signature namespace and flags.
 
 Local offers, registry state and successful execution receipts live under `evidence/selfgrow/`. The state directory trusts the local drbt account and filesystem.
+
+</details>
+
+[LIFE Technology](https://life.thewreck.org/)
