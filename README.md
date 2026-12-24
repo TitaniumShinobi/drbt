@@ -9,9 +9,10 @@ drbt is LIFE Technology’s free distribution and SEO Wizard. It helps publisher
 ## Get drbt
 
 - [Install from the Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=life-tech.drbt)
+- [Install from Open VSX](https://open-vsx.org/extension/life-tech/drbt)
 - [Download the VSIX from the GitHub prerelease](https://github.com/TitaniumShinobi/drbt/releases/tag/v0.1.1)
 
-The VS Code extension is an adapter for a separately provisioned native runtime. The links above do not imply Open VSX availability or a v1 release.
+The VS Code extension is an adapter for a separately provisioned native runtime. All three destinations carry the verified v0.1.1 prerelease, not a stable v1 release.
 
 ## Technical reference
 
