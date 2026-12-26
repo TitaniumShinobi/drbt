@@ -1,0 +1,1 @@
+{"name":"life-tech-drbt-hosts","owner":{"name":"LIFE Technology"},"plugins":[{"name":"drbt","source":"./plugins/claude/drbt","version":"0.1.1"}]}

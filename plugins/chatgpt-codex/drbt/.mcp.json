@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "drbt": {
+      "command": "python3",
+      "args": [
+        "-IB",
+        "mcp/server.py"
+      ],
+      "cwd": "."
+    }
+  }
+}

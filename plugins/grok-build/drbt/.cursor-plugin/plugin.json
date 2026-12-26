@@ -1,0 +1,1 @@
+{"author":{"name":"LIFE Technology"},"description":"Distribution prerelease candidate: inspect and prepare VSIX releases and retain a protected Open VSX native publisher handoff. Native installation and owner authorization required for live dispatch.","license":"Apache-2.0","mcpServers":"./mcp.json","name":"drbt","version":"0.1.1"}

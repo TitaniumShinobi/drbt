@@ -1,0 +1,1 @@
+{"interface":{"displayName":"LIFE Technology"},"name":"life-tech-drbt-hosts","plugins":[{"category":"Productivity","name":"drbt","policy":{"authentication":"ON_INSTALL","installation":"AVAILABLE"},"source":{"path":"./plugins/chatgpt-codex/drbt","source":"local"}}]}

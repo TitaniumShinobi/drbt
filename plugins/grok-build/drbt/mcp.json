@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "drbt": {
+      "command": "python3",
+      "args": [
+        "-IB",
+        "${CURSOR_PLUGIN_ROOT}/mcp/server.py"
+      ]
+    }
+  }
+}
