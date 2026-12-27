@@ -1,0 +1,7 @@
+{
+  "name": "drbt-openvsx-trusted-release",
+  "private": true,
+  "dependencies": {
+    "ovsx": "1.5.0"
+  }
+}
