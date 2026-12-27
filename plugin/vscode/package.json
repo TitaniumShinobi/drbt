@@ -2,7 +2,7 @@
   "name": "drbt",
   "displayName": "drbt — Distribution & SEO Wizard",
   "description": "Free beta. LIFE Technology's distribution and SEO wizard: verify release artifacts, plan releases, prepare SEO-ready product index pages, and use the local canonical DRBT runtime for admitted Visual Studio Marketplace releases.",
-  "version": "0.1.1",
+  "version": "0.4.5",
   "publisher": "life-tech",
   "license": "Apache-2.0",
   "preview": true,
@@ -24,6 +24,7 @@
     "deployment",
     "receipts"
   ],
+  "icon": "assets/drbt-icon.png",
   "galleryBanner": {
     "color": "#101418",
     "theme": "dark"
@@ -74,7 +75,7 @@
   "scripts": {
     "build": "node tools/build.cjs",
     "test": "node --test test/unit.test.cjs",
-    "package": "npm run build && vsce package --no-dependencies --allow-missing-repository --out drbt-0.1.1.vsix"
+    "package": "npm run build && vsce package --no-dependencies --allow-missing-repository --out drbt-$npm_package_version.vsix"
   },
   "devDependencies": {
     "@vscode/vsce": "3.6.2",
