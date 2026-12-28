@@ -165,6 +165,8 @@ Before completing Step 4, integrate VALORIE using GRID's existing deterministic 
         -- Execute self-publication through drbt and retain the release receipt.
     > A private package or a manual upload outside drbt does not pass self-publication.
 
+    > Owner contract (December 27, 2026): [AI Messenger Distribution Contract (LAW)](DRBT.md#ai-messenger-distribution-contract-law) applies to drbt self-publication and ongoing public host adoption. Verify ordinary public discovery, independent installation/activation, onboarding, native use, and receipts in Antigravity, Claude, ChatGPT, Grok, Visual Studio Code, and additional eligible AI messenger plugin hosts, including mobile where offered. Existing private/local host tests and registry receipts retain their established scope; public ChatGPT/mobile and other unverified host routes stay open. Documentation alone is not verification.
+
     Native VS Marketplace bootstrap uses `tools/scripts/drbt release publish`.
     The pinned `config/marketplace-admission.json` maps the exact immutable
     request file SHA-256 to an approved operation (`create` or `update`),
