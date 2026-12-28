@@ -188,6 +188,24 @@ Before completing Step 4, integrate VALORIE using GRID's existing deterministic 
     explicit receipt, public package, clean installation, and first-use check.
 
 
+4.5 **Complete drbt self-publication**
+    1. Distribution - Placement (metadata)
+        1. Verify GitHub distribution.
+        2. Verify Microsoft Visual Studio Marketplace distribution.
+        3. Verify Open VSX distribution.
+        4. Verify Use (Antigravity, Claude, ChatGPT, Grok, VS Studio)
+    2. Discoverability - Ranking (SEO)
+        1. Verify public discovery across applicable destinations.
+    3. Orchestration - Synthesis (output)
+        1. Reconcile all distribution receipts.
+        2. Verify VALORIE’s product-bound determinations and durable handoff, including replay and restart without duplicate effects.
+        3. Verify native MDBO execution.
+        4. Verify selfGrow capability retention and reuse.
+        5. Complete independent QC.
+        6. Close Master Roadmap Step −5.
+
+    > Current status (December 28, 2026): v0.4.5 public preview distribution is verified on GitHub Releases, Microsoft Visual Studio Marketplace and Open VSX. Each serves the exact 457,977-byte VSIX, SHA-256 eec58bb8cd913b97d2d2e394880db1947cfe859c7e09c209e46ff3b835407329. GitHub tag v0.4.5 resolves to source commit 1545843df5ab844739e88566310c2762c19285e8. Native GitHub release run 52324317968 completed once; exact anonymous readback verified. Master −5 remains open: actual public discovery, independent free-tier activation and use on eligible AI messengers, and associated reconciliation remain required. Local coding-host proof, private connections, drafts and review submissions are not a substitute. This preview is not stable v1.
+
 5   **Publish LIFE Technology products** through drbt at their own release gates. [MIBO + MDBO]
     - Distribution - Placement (metadata)
         -- AI Wizards: follow the shared official-plugin release path.
